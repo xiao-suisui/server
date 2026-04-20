@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/screen")
 @Validated
-public class ScreenController {
+public class  ScreenController {
 
     private final ScreenService screenService;
 

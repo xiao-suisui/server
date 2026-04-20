@@ -1,4 +1,4 @@
-package com.warn.backend.common;
+package com.example.server.common;
 
 public class ApiResponse<T> {
 

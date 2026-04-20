@@ -13,9 +13,6 @@ public class DeviceApply {
     @Column(name = "apply_id")
     private Long applyId;
 
-    @Column(name = "apply_no", nullable = false, length = 64, unique = true)
-    private String applyNo;
-
     @Column(name = "unit_name", nullable = false, length = 128)
     private String unitName;
 
@@ -55,6 +52,16 @@ public class DeviceApply {
     @Column(name = "receiver_sign", length = 256)
     private String receiverSign;
 
+    @Lob
+    @Column(name = "apply_image_base64", columnDefinition = "longtext")
+    private String applyImageBase64;
+
+    @Column(name = "apply_image_content_type", length = 64)
+    private String applyImageContentType;
+
+    @Column(name = "apply_image_name", length = 255)
+    private String applyImageName;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -73,13 +80,6 @@ public class DeviceApply {
         this.applyId = applyId;
     }
 
-    public String getApplyNo() {
-        return applyNo;
-    }
-
-    public void setApplyNo(String applyNo) {
-        this.applyNo = applyNo;
-    }
 
     public String getUnitName() {
         return unitName;
@@ -88,6 +88,7 @@ public class DeviceApply {
     public void setUnitName(String unitName) {
         this.unitName = unitName;
     }
+
 
     public String getContactPerson() {
         return contactPerson;
@@ -183,6 +184,30 @@ public class DeviceApply {
 
     public void setReceiverSign(String receiverSign) {
         this.receiverSign = receiverSign;
+    }
+
+    public String getApplyImageBase64() {
+        return applyImageBase64;
+    }
+
+    public void setApplyImageBase64(String applyImageBase64) {
+        this.applyImageBase64 = applyImageBase64;
+    }
+
+    public String getApplyImageContentType() {
+        return applyImageContentType;
+    }
+
+    public void setApplyImageContentType(String applyImageContentType) {
+        this.applyImageContentType = applyImageContentType;
+    }
+
+    public String getApplyImageName() {
+        return applyImageName;
+    }
+
+    public void setApplyImageName(String applyImageName) {
+        this.applyImageName = applyImageName;
     }
 
     public LocalDateTime getCreatedAt() {

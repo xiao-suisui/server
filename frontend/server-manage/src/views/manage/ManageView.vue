@@ -1,16 +1,16 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
-  confirmApply, createDevice, deleteDevice, getApplyImagePreviewUrl,
-  getApplyRecords, getDevices, importDeviceExcel, previewApply,
+  confirmApply, createDevice, deleteDevice,
+  getApplyRecords, getDevices, importDeviceExcel,
   updateApplyRecord, updateDevice,
-} from '../api/api.js'
+} from '../../api/api.js'
 
 // 常量配置
 const DIFY_CONFIG = {
   UPLOAD_URL: 'http://10.27.3.135:80/v1/files/upload',
   WORKFLOW_URL: 'http://10.27.3.135:80/v1/workflows/run',
-  API_KEY: 'app-UllEt11z92Pkj5WkPU6e51lu'
+  API_KEY: 'xxxx'
 }
 
 // 响应式状态
@@ -39,10 +39,7 @@ const applyForm = reactive({
 const applyImageUploading = ref(false)
 const applyImageUploadResult = ref('')
 const applySubmitting = ref(false)
-const applyPreview = ref(null)
 const applyImagePreviewUrl = ref('')
-const applyPreviewRef = ref(null)
-const previewErrorState = ref(false)
 
 const applyFilter = reactive({ keyword: '', page: 1, size: 8 })
 const applyPage = reactive({ records: [], total: 0, page: 1, size: 8 })
@@ -311,7 +308,6 @@ async function handleApplyImageUpload(event) {
 
     if (parsedFields) {
       fillApplyForm(parsedFields)
-      applyPreview.value = { parsedFields }
 
       const filledCount = Object.values(parsedFields).filter(v =>
         Array.isArray(v) ? v.length > 0 : (v && String(v).trim())
@@ -365,7 +361,6 @@ function openApplyImportDialog() {
   })
   applyImagePreviewUrl.value = ''
   applyImageUploadResult.value = ''
-  applyPreview.value = null
   applyImportDialogVisible.value = true
 }
 
@@ -402,9 +397,6 @@ async function doConfirmApply() {
   if (applySubmitting.value) return
 
   const payload = buildPayloadFromForm(applyForm)
-  if (applyPreview.value) {
-    payload.ocrData = { parsedFields: applyPreview.value.parsedFields || {}, recognitionTime: new Date().toISOString() }
-  }
 
   applySubmitting.value = true
   try {
@@ -676,10 +668,6 @@ onMounted(loadDevices)
           <button class="secondary" @click="applyImportDialogVisible = false">取消</button>
         </div>
 
-        <div v-if="applyPreview?.parsedFields" ref="applyPreviewRef" class="preview">
-          <p><strong>识别结果预览：</strong></p>
-          <pre class="ocr-text">{{ JSON.stringify(applyPreview.parsedFields, null, 2) }}</pre>
-        </div>
       </div>
     </div>
   </div>
@@ -910,24 +898,6 @@ th {
   background: #f9f9f9;
 }
 
-.preview {
-  background: #f9f9f9;
-  padding: 1.2em;
-  border-radius: 4px;
-  margin-top: 1.5em;
-  border: 1px solid #e5e7eb;
-}
-
-.ocr-text {
-  background: #f6f8fa;
-  padding: 10px;
-  border-radius: 4px;
-  font-size: 12px;
-  max-height: 300px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
 
 .upload-btn {
   display: inline-flex;

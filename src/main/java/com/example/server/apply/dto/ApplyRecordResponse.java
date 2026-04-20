@@ -6,7 +6,6 @@ import java.util.List;
 public class ApplyRecordResponse {
 
     private Long applyId;
-    private String applyNo;
     private String unitName;
     private String contactPerson;
     private String contactPhone;
@@ -28,13 +27,6 @@ public class ApplyRecordResponse {
         this.applyId = applyId;
     }
 
-    public String getApplyNo() {
-        return applyNo;
-    }
-
-    public void setApplyNo(String applyNo) {
-        this.applyNo = applyNo;
-    }
 
     public String getUnitName() {
         return unitName;

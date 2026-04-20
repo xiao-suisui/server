@@ -83,17 +83,44 @@ export async function importDeviceExcel(file) {
   return payload.data
 }
 
-export function previewApply(body) {
-  return request('/apply-import/preview', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-}
-
 export function confirmApply(body) {
   return request('/apply-import/confirm', {
     method: 'POST',
     body: JSON.stringify(body),
   })
+}
+
+export function getApplyRecords(params) {
+  const query = new URLSearchParams()
+  Object.keys(params).forEach((key) => {
+    const value = params[key]
+    if (value !== null && value !== undefined && value !== '') {
+      query.set(key, value)
+    }
+  })
+  return request(`/apply-import/records?${query.toString()}`)
+}
+
+export function updateApplyRecord(applyId, body) {
+  return request(`/apply-import/records/${applyId}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  })
+}
+
+
+export function getScreenStats() {
+  return request('/screen/stats')
+}
+
+export function getScreenApplyRecords(params) {
+  const query = new URLSearchParams()
+  Object.keys(params || {}).forEach((key) => {
+    const value = params[key]
+    if (value !== null && value !== undefined && value !== '') {
+      query.set(key, value)
+    }
+  })
+  return request(`/screen/apply-records?${query.toString()}`)
 }
 

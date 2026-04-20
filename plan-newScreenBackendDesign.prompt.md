@@ -1,18 +1,52 @@
-## Plan: 新大屏后端重构对齐方案
+## Plan: 新大屏后端重构对齐方案（已选定 1B / 2A / 3A）
 
-以数据库字段为主线，重建“设备统计 + 领用列表 + 详情预览”后端契约，并允许前端字段名统一重命名。先冻结大屏展示字段，再补后端聚合接口与DTO映射，最后再回调前端消费层，避免重复改动和接口返工，确保新大屏能直接使用真实数据替换当前静态样例。
+### 已确认决策
+1. 接口粒度：采用 **Option B**（统计接口与列表接口��离，便于缓存和局部刷新）。
+2. 字段命名：采用 **Option A**（前端字段全量对齐数据库语义，减少映射歧义）。
+3. 展示深度：采用 **Option A**（申请记录仅列表 + 基础展开信息，本期不做图片预览入口）。
 
-### Steps
-1. 盘点新大屏字段与交互，建立 [ScreenView.vue](frontend/server-manage/src/views/screen/ScreenView.vue) 到 `t_device`/`t_device_apply` 字段映射清单。  
-2. 统一接口契约命名，定义统计与列表DTO（以 [Device](src/main/java/com/example/server/device/entity/Device.java)、[DeviceApply](src/main/java/com/example/server/apply/entity/DeviceApply.java) 为准）。  
-3. 新增大屏专用聚合查询服务，在 [ApplyImportService](src/main/java/com/example/server/apply/service/ApplyImportService.java) 与 [DeviceService](src/main/java/com/example/server/device/service/DeviceService.java) 提供统计、列表、详情数据。  
-4. 在 [ApplyImportController](src/main/java/com/example/server/apply/controller/ApplyImportController.java) 增加大屏读取接口（统计、分页列表、详情、图片预览），复用 [ApiResponse](src/main/java/com/example/server/common/ApiResponse.java) 与 [PageResponse](src/main/java/com/example/server/common/PageResponse.java)。  
-5. 前端改造为接口驱动：将 [ScreenView.vue](frontend/server-manage/src/views/screen/ScreenView.vue) 的 `serverList` 静态数据替换为后端响应，并统一字段名到数据库语义。  
-6. 收敛路由与页面入口，修正 [index.js](frontend/server-manage/src/router/index.js) 对 `ScreenView` 的路径引用，避免新大屏无法加载导致联调阻塞。  
+### 目标
+基于 `t_device` 与 `t_device_apply` 重建大屏数据来源，替换 [ScreenView.vue](frontend/server-manage/src/views/screen/ScreenView.vue) 中静态 `serverList`，实现“左侧统计 + 右侧申请列表 + 点击展开详情”的真实数据联动。
 
-### Further Considerations
-1. 大屏接口粒度：Option A 单聚合接口（一次返回全部）/ Option B 统计与列表分离（更易缓存）/ Option C 再拆详情接口。  
-2. 字段命名策略：Option A 全量改前端到数据库命名 / Option B 后端DTO兼容旧字段 / Option C 渐进双字段过渡。  
-3. 申请记录展示深度：Option A 仅列表+展开基础信息 / Option B 增加 `applyNo` 与图片预览 / Option C 增加按单位与时间筛选。  
+### 执行清单（按开发顺序）
+1. 字段对齐清单冻结  
+   - 输出大屏字段到数据库字段映射表（以 `t_device`、`t_device_apply` 为准）。  
+   - 前端字段统一命名：`deviceName`、`quantity`、`unitName`、`createdAt`、`contactPerson`、`contactPhone`、`preLocation`、`postLocation`、`configParams`、`serialNumbers`。  
 
-请先确认这版是你要的方向（这是第一版草案），我再按你选的 Option 细化成可直接执行的任务清单。
+2. 后端统计接口（大屏左侧）  
+   - 新增 `GET /api/screen/stats`。  
+   - 返回结构建议：`totalCount`、`usedCount`、`availableCount`、`typeStats[]`（按设备名聚合在库/已用）。  
+   - 数据来源：`t_device.status`（0 在库，1 已领用）。  
+
+3. 后端申请列表接口（大屏右侧）  
+   - 新增 `GET /api/screen/apply-records?page=1&size=20&keyword=`。  
+   - 返回 `PageResponse`，记录项字段仅保留当前大屏所需基础字段。  
+   - 排序规则：`createdAt desc`。  
+   - 关键字范围：`unit_name`、`contact_person`、`device_name`。  
+
+4. 后端服务层实现  
+   - 在 service 层增加 `screenStats()` 与 `pageApplyRecords(...)`。  
+   - 统一 DTO 转换，避免 controller 直接拼装数据。  
+   - `config_params`、`serial_numbers` 使用现有 `JsonHelper` 反序列化为数组。  
+
+5. 前端大屏改造  
+   - [ScreenView.vue](frontend/server-manage/src/views/screen/ScreenView.vue) 去除静态 `serverList` 主数据依赖。  
+   - 页面加载时并行请求统计接口与申请列表接口。  
+   - 点击行展开仅展示基础详情（联系人、电话、前后位置、配置参数、SN）。  
+   - 保留当前视觉样式不大改，仅替换数据来源与字段名。  
+
+6. 路由与目录校验  
+   - 修正 [index.js](frontend/server-manage/src/router/index.js) 对 `ScreenView` 的导入路径，确保指向 `views/screen/ScreenView.vue`。  
+
+7. 联调与验收  
+   - 验收点 A：左侧总量/已用/可用与数据库一致。  
+   - 验收点 B：右侧列表分页与排序正确。  
+   - 验收点 C：点击展开详情字段完整且不再使用硬编码默��值。  
+
+### 本期边界（不做）
+1. 申请记录图片在大屏内预览。  
+2. 多维筛选（时间区间、单位下拉、状态组合筛选）。  
+3. 单接口返回全量大屏数据聚合。
+
+### 下一步
+按本计划进入实现阶段：先后端接口与 DTO，再前端替换数据源，最后联调校验。

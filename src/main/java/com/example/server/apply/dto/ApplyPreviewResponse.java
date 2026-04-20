@@ -3,20 +3,11 @@ package com.example.server.apply.dto;
 import java.util.List;
 
 public class ApplyPreviewResponse {
-
-    private String applyNo;
     private int parsedQuantity;
     private boolean canImport;
     private List<String> missingSerialNumbers;
     private List<String> occupiedSerialNumbers;
 
-    public String getApplyNo() {
-        return applyNo;
-    }
-
-    public void setApplyNo(String applyNo) {
-        this.applyNo = applyNo;
-    }
 
     public int getParsedQuantity() {
         return parsedQuantity;

@@ -7,9 +7,6 @@ import java.util.List;
 
 public class ApplyImportRequest {
 
-    @NotBlank(message = "申请单号不能为空")
-    private String applyNo;
-
     @NotBlank(message = "领用单位不能为空")
     private String unitName;
 
@@ -43,13 +40,12 @@ public class ApplyImportRequest {
 
     private String receiverSign;
 
-    public String getApplyNo() {
-        return applyNo;
-    }
+    private String applyImageBase64;
 
-    public void setApplyNo(String applyNo) {
-        this.applyNo = applyNo;
-    }
+    private String applyImageContentType;
+
+    private String applyImageName;
+
 
     public String getUnitName() {
         return unitName;
@@ -153,6 +149,30 @@ public class ApplyImportRequest {
 
     public void setReceiverSign(String receiverSign) {
         this.receiverSign = receiverSign;
+    }
+
+    public String getApplyImageBase64() {
+        return applyImageBase64;
+    }
+
+    public void setApplyImageBase64(String applyImageBase64) {
+        this.applyImageBase64 = applyImageBase64;
+    }
+
+    public String getApplyImageContentType() {
+        return applyImageContentType;
+    }
+
+    public void setApplyImageContentType(String applyImageContentType) {
+        this.applyImageContentType = applyImageContentType;
+    }
+
+    public String getApplyImageName() {
+        return applyImageName;
+    }
+
+    public void setApplyImageName(String applyImageName) {
+        this.applyImageName = applyImageName;
     }
 }
 

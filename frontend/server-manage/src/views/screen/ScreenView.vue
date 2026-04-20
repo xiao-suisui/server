@@ -1,11 +1,13 @@
 <template>
   <div class="viewport">
-    <div class="page">
+    <div class="screen-shell">
+      <div class="screen-stage" :style="screenScaleStyle">
+        <div class="page">
       <div class="bg"></div>
       <div class="top-title"></div>
       <div class="top-status">
-        <div class="weather-icon">☀</div>
-        <div class="weather-temp">18℃~26℃</div>
+        <div class="weather-icon">{{ weatherIcon }}</div>
+        <div class="weather-temp">{{ weatherTemp }}</div>
         <div class="time-block">
           <div class="time-value">{{ currentTime }}</div>
           <div class="date-value">{{ currentDate }}</div>
@@ -16,44 +18,45 @@
         <div class="stats-container">
           <!-- 第一处：服务器总数量（五角星顶部） -->
           <div class="stat-item total-count" :style="totalCountStyle">
-            <div class="stat-label">服务器总数量：{{ totalServers }}台</div>
+            <div class="stat-label">服务器总数量：{{ displayTotalServers }}台</div>
           </div>
 
           <!-- 第二处：已用/可用（五角星中央） -->
           <div class="stat-item usage-stats" :style="usageStatsStyle">
-            <div class="stat-line">已用：{{ usedServers }}台</div>
-            <div class="stat-line">可用：{{ availableServers }}台</div>
+            <div class="stat-line">已用：{{ displayUsedServers }}台</div>
+            <div class="stat-line">可用：{{ displayAvailableServers }}台</div>
           </div>
 
           <!-- 第三处：设备类型1（五角星左上） -->
           <div class="stat-item server-type" :style="serverType1Style">
-            <div class="stat-label">{{ typeSlots[0]?.deviceName || '-' }}</div>
-            <div class="stat-line">已用：{{ typeSlots[0]?.usedCount || 0 }}台</div>
-            <div class="stat-line">可用：{{ typeSlots[0]?.availableCount || 0 }}台</div>
+            <div class="stat-label">{{ displayTypeSlots[0]?.deviceName || '-' }}</div>
+            <div class="stat-line">已用：{{ displayTypeSlots[0]?.usedCount || 0 }}台</div>
+            <div class="stat-line">可用：{{ displayTypeSlots[0]?.availableCount || 0 }}台</div>
           </div>
 
           <!-- 第四处：设备类型2（五角星右上） -->
           <div class="stat-item server-type" :style="serverType2Style">
-            <div class="stat-label">{{ typeSlots[1]?.deviceName || '-' }}</div>
-            <div class="stat-line">已用：{{ typeSlots[1]?.usedCount || 0 }}台</div>
-            <div class="stat-line">可用：{{ typeSlots[1]?.availableCount || 0 }}台</div>
+            <div class="stat-label">{{ displayTypeSlots[1]?.deviceName || '-' }}</div>
+            <div class="stat-line">已用：{{ displayTypeSlots[1]?.usedCount || 0 }}台</div>
+            <div class="stat-line">可用：{{ displayTypeSlots[1]?.availableCount || 0 }}台</div>
           </div>
 
           <!-- 第五处：设备类型3（五角星左下） -->
           <div class="stat-item server-type" :style="serverType3Style">
-            <div class="stat-label">{{ typeSlots[2]?.deviceName || '-' }}</div>
-            <div class="stat-line">已用：{{ typeSlots[2]?.usedCount || 0 }}台</div>
-            <div class="stat-line">可用：{{ typeSlots[2]?.availableCount || 0 }}台</div>
+            <div class="stat-label">{{ displayTypeSlots[2]?.deviceName || '-' }}</div>
+            <div class="stat-line">已用：{{ displayTypeSlots[2]?.usedCount || 0 }}台</div>
+            <div class="stat-line">可用：{{ displayTypeSlots[2]?.availableCount || 0 }}台</div>
           </div>
 
           <!-- 第六处：设备类型4（五角星右下） -->
           <div class="stat-item server-type" :style="serverType4Style">
-            <div class="stat-label">{{ typeSlots[3]?.deviceName || '-' }}</div>
-            <div class="stat-line">已用：{{ typeSlots[3]?.usedCount || 0 }}台</div>
-            <div class="stat-line">可用：{{ typeSlots[3]?.availableCount || 0 }}台</div>
+            <div class="stat-label">{{ displayTypeSlots[3]?.deviceName || '-' }}</div>
+            <div class="stat-line">已用：{{ displayTypeSlots[3]?.usedCount || 0 }}台</div>
+            <div class="stat-line">可用：{{ displayTypeSlots[3]?.availableCount || 0 }}台</div>
           </div>
         </div>
       </div>
+      <div class="board-base"></div>
 
       <div class="server-panel">
         <div class="server-panel-title">服务器设备租用列表</div>
@@ -67,7 +70,7 @@
           </div>
 
           <div class="server-table-list">
-            <template v-for="item in applyRecords" :key="item.applyId">
+            <template v-for="item in displayApplyRecords" :key="item.applyId">
               <div
                 class="table-row table-body-row"
                 :class="{ active: selectedServer && selectedServer.applyId === item.applyId }"
@@ -105,10 +108,12 @@
                 </div>
               </div>
             </template>
-            <div v-if="!loading && !applyRecords.length" class="table-empty">暂无申请记录</div>
-            <div v-if="loading" class="table-empty">加载中...</div>
-            <div v-if="loadError" class="table-empty">{{ loadError }}</div>
+            <div v-if="!displayLoading && !displayApplyRecords.length" class="table-empty">暂无申请记录</div>
+            <div v-if="displayLoading" class="table-empty">加载中...</div>
+            <div v-if="displayLoadError" class="table-empty">{{ displayLoadError }}</div>
           </div>
+        </div>
+      </div>
         </div>
       </div>
     </div>
@@ -116,9 +121,12 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { getScreenApplyRecords, getScreenStats } from "../../api/api.js";
 
-// 假设这些数据是从 props 或 store 中获取的
+const DESIGN_WIDTH = 1920;
+const DESIGN_HEIGHT = 1080;
+
 const props = defineProps({
   applyRecords: {
     type: Array,
@@ -146,60 +154,106 @@ const props = defineProps({
   },
   loadError: {
     type: String,
-    default: ''
+    default: ""
   }
 });
 
 const selectedServer = ref(null);
 const weatherIcon = ref("☀");
-const weatherTemp = ref("加载中...");
+const weatherTemp = ref("18℃~26℃");
+const now = ref(new Date());
+const internalApplyRecords = ref([]);
+const internalTypeSlots = ref([]);
+const internalTotalServers = ref(0);
+const internalUsedServers = ref(0);
+const internalAvailableServers = ref(0);
+const internalLoading = ref(false);
+const internalLoadError = ref("");
+const viewportWidth = ref(typeof window !== "undefined" ? window.innerWidth : DESIGN_WIDTH);
+const viewportHeight = ref(typeof window !== "undefined" ? window.innerHeight : DESIGN_HEIGHT);
+let clockTimer = null;
 
-// 格式化配置参数
+const updateViewportSize = () => {
+  viewportWidth.value = window.innerWidth;
+  viewportHeight.value = window.innerHeight;
+};
+
+const hasExternalStats = computed(
+  () =>
+    props.totalServers > 0 ||
+    props.usedServers > 0 ||
+    props.availableServers > 0 ||
+    props.typeSlots.length > 0
+);
+const hasExternalRecords = computed(() => props.applyRecords.length > 0);
+
+const displayApplyRecords = computed(() =>
+  hasExternalRecords.value ? props.applyRecords : internalApplyRecords.value
+);
+const displayTypeSlots = computed(() => {
+  const source = hasExternalStats.value ? props.typeSlots : internalTypeSlots.value;
+  return Array.from({ length: 4 }, (_, index) => source[index] || null);
+});
+const displayTotalServers = computed(() =>
+  hasExternalStats.value ? props.totalServers : internalTotalServers.value
+);
+const displayUsedServers = computed(() =>
+  hasExternalStats.value ? props.usedServers : internalUsedServers.value
+);
+const displayAvailableServers = computed(() =>
+  hasExternalStats.value ? props.availableServers : internalAvailableServers.value
+);
+const displayLoading = computed(() => props.loading || internalLoading.value);
+const displayLoadError = computed(() => props.loadError || internalLoadError.value);
+const screenScale = computed(() =>
+  Math.min(viewportWidth.value / DESIGN_WIDTH, viewportHeight.value / DESIGN_HEIGHT)
+);
+const screenScaleStyle = computed(() => ({
+  width: `${DESIGN_WIDTH}px`,
+  height: `${DESIGN_HEIGHT}px`,
+  transform: `scale(${screenScale.value})`
+}));
+
 const formatConfigParams = (configParams) => {
-  if (!configParams || !Array.isArray(configParams)) return '-';
-  return configParams.join('；');
+  if (!configParams || !Array.isArray(configParams)) return "-";
+  return configParams.join("；");
 };
 
-// 格式化序列号
 const formatSerialNumbers = (serialNumbers) => {
-  if (!serialNumbers || !Array.isArray(serialNumbers)) return '-';
-  return serialNumbers.join('，');
+  if (!serialNumbers || !Array.isArray(serialNumbers)) return "-";
+  return serialNumbers.join("，");
 };
 
-// 格式化日期
 const formatDate = (dateStr) => {
-  if (!dateStr) return '-';
+  if (!dateStr) return "-";
   try {
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) return dateStr;
     const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
     return `${year}/${month}/${day}`;
   } catch (error) {
     return dateStr;
   }
 };
 
-// 获取天气数据
 const fetchWeather = async () => {
   try {
-    const response = await fetch('https://wttr.in/Beijing?format=j1');
+    const response = await fetch("https://wttr.in/Beijing?format=j1");
     const data = await response.json();
-    
-    const currentTemp = data.current_condition[0].temp_C;
-    const maxTemp = data.weather[0].maxtempC;
-    const minTemp = data.weather[0].mintempC;
-    
-    const weatherDesc = data.current_condition[0].weatherDesc[0].value;
+
+    const maxTemp = data.weather?.[0]?.maxtempC;
+    const minTemp = data.weather?.[0]?.mintempC;
+    const weatherDesc = data.current_condition?.[0]?.weatherDesc?.[0]?.value || "";
     let icon = "☀";
     if (weatherDesc.includes("Cloud") || weatherDesc.includes("云")) icon = "☁";
     else if (weatherDesc.includes("Rain") || weatherDesc.includes("雨")) icon = "🌧";
     else if (weatherDesc.includes("Snow") || weatherDesc.includes("雪")) icon = "❄";
     else if (weatherDesc.includes("Thunder") || weatherDesc.includes("雷")) icon = "⛈";
-    
+
     weatherIcon.value = icon;
-    weatherTemp.value = `${currentTemp}℃~${maxTemp}℃/${minTemp}℃`;
+    weatherTemp.value = maxTemp && minTemp ? `${minTemp}℃~${maxTemp}℃` : "18℃~26℃";
   } catch (error) {
     console.error("获取天气失败:", error);
     weatherTemp.value = "18℃~26℃";
@@ -207,26 +261,49 @@ const fetchWeather = async () => {
   }
 };
 
-const now = new Date();
+const loadScreenData = async () => {
+  if (hasExternalStats.value && hasExternalRecords.value) return;
+
+  internalLoading.value = true;
+  internalLoadError.value = "";
+
+  try {
+    const [stats, records] = await Promise.all([
+      getScreenStats(),
+      getScreenApplyRecords({ page: 1, size: 50 })
+    ]);
+
+    internalTypeSlots.value = stats?.typeStats || stats?.typeSlots || [];
+    internalTotalServers.value = stats?.totalCount ?? stats?.totalServers ?? 0;
+    internalUsedServers.value = stats?.usedCount ?? stats?.usedServers ?? 0;
+    internalAvailableServers.value = stats?.availableCount ?? stats?.availableServers ?? 0;
+    internalApplyRecords.value = records?.records || [];
+  } catch (error) {
+    console.error("加载大屏数据失败:", error);
+    internalLoadError.value = error.message || "数据加载失败";
+  } finally {
+    internalLoading.value = false;
+  }
+};
+
 const currentTime = computed(
   () =>
-    `${String(now.getHours()).padStart(2, "0")}:${String(
-      now.getMinutes()
-    ).padStart(2, "0")}:00`
+    `${String(now.value.getHours()).padStart(2, "0")}:${String(
+      now.value.getMinutes()
+    ).padStart(2, "0")}:${String(now.value.getSeconds()).padStart(2, "0")}`
 );
 const currentDate = computed(
   () =>
-    `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(
+    `${now.value.getFullYear()}.${String(now.value.getMonth() + 1).padStart(
       2,
       "0"
-    )}.${String(now.getDate()).padStart(2, "0")}`
+    )}.${String(now.value.getDate()).padStart(2, "0")}`
 );
 
 function openDetail(item) {
   selectedServer.value = selectedServer.value?.applyId === item.applyId ? null : item;
 }
 
-// 五角星状位置配置
 const totalCountStyle = {
   position: "absolute",
   left: "52%",
@@ -267,9 +344,23 @@ const serverType4Style = {
   transform: "translateX(-100%)",
 };
 
-// 组件挂载时获取天气
 onMounted(() => {
+  updateViewportSize();
+  window.addEventListener("resize", updateViewportSize);
+
+  clockTimer = window.setInterval(() => {
+    now.value = new Date();
+  }, 1000);
+
   fetchWeather();
+  loadScreenData();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", updateViewportSize);
+  if (clockTimer) {
+    window.clearInterval(clockTimer);
+  }
 });
 </script>
 
@@ -284,49 +375,74 @@ onMounted(() => {
   background: #03070d;
 }
 
-.page {
-  position: relative;
+.screen-shell {
   width: 100vw;
   height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.screen-stage {
+  position: relative;
+  flex: none;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.page {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
   overflow: hidden;
   background: #03070d;
   color: #fff;
+  font-family: "youshehei", "Microsoft YaHei", sans-serif;
 }
 
 .bg {
   position: absolute;
   inset: 0;
-  background: url("../images/index/切片 1 (2).png") no-repeat center;
+  background: url("../../images/index/切片 1 (2).png") no-repeat center;
   background-size: 100% 100%;
+  z-index: 0;
 }
 
 .top-title {
   position: absolute;
-  top: calc(0.02 * 100vh);
-  left: calc(0.03 * 100vw);
-  width: calc(0.22 * 100vw);
-  height: calc(0.06 * 100vh);
-  background: url("../images/index/分组 1 (12).png") no-repeat center;
+  top: 24px;
+  left: 58px;
+  width: 432px;
+  height: 68px;
+  background: url("../../images/index/分组 1 (12).png") no-repeat center;
   background-size: 100% 100%;
 }
 
 .top-status {
   position: absolute;
-  top: calc(35 / 1080 * 100vh);
-  right: calc(55 / 1920 * 100vw);
+  top: 35px;
+  right: 55px;
   display: flex;
   align-items: center;
-  gap: calc(15 / 1920 * 100vw);
+  gap: 15px;
   color: #edfaff;
+  text-shadow: 0 0 14px rgba(91, 220, 255, 0.35);
 }
 
 .weather-icon {
+  width: 26px;
+  text-align: center;
   color: #ffd860;
-  font-size: calc(17 / 1920 * 100vw);
+  font-size: 18px;
+  line-height: 1;
 }
 
 .weather-temp {
-  font-size: calc(15 / 1920 * 100vw);
+  min-width: 118px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
 }
 
 .time-block {
@@ -335,30 +451,46 @@ onMounted(() => {
 }
 
 .time-value {
-  font-size: calc(21 / 1920 * 100vw);
+  font-family: "DIN Alternate", "Bahnschrift", "youshehei", sans-serif;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1;
   color: #edfaff;
+  letter-spacing: 0.08em;
 }
 
 .date-value {
-  margin-top: calc(4 / 1080 * 100vh);
-  font-size: calc(13 / 1920 * 100vw);
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
   opacity: 0.88;
   color: #edfaff;
   white-space: nowrap;
+  letter-spacing: 0.18em;
 }
 
-/* 左侧画板2 */
+.board-base {
+  position: absolute;
+  left: -660px;
+  top: -750px;
+  width: 2120px;
+  height: 2468px;
+  background: url("../../images/index/底座.png") no-repeat center center;
+  background-size: 100% 100%;
+  pointer-events: none;
+  z-index: 1;  /* 中间层，悬浮在bg上 */
+}
+
 .left-image {
   position: absolute;
-  left: calc(32 / 1920 * 100vw);
-  top: calc(-70 / 1080 * 100vh);
-  width: calc(0.675 * 100vw);
-  height: calc(1.1 * 100vh);
-  background: url("../images/index/画板 2.png") no-repeat center center;
+  left: 32px;
+  top: 19px;
+  width: 1093px;
+  height: 1010px;
+  background: url("../../images/index/画板 2.png") no-repeat center center;
   background-size: 100% 100%;
   background-color: transparent;
+  z-index: 2;  /* 最上层，悬浮在board-base上 */
 }
 
 /* 左侧图片上的文字统计样式 */
@@ -370,61 +502,69 @@ onMounted(() => {
 
 .stat-item {
   position: absolute;
-  color: #fff;
-  font-family: "Microsoft YaHei", sans-serif;
+  color: #f2fbff;
+  font-family: "youshehei", "Microsoft YaHei", sans-serif;
   z-index: 10;
   text-align: center;
+  text-shadow: 0 0 16px rgba(71, 205, 255, 0.35), 0 0 30px rgba(34, 113, 255, 0.14);
 }
 
 .stat-label {
-  font-size: calc(30 / 1920 * 100vw);
-  font-weight: 600;
-  margin-bottom: calc(5 / 1080 * 100vh);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0.1em;
+  margin-bottom: 6px;
   text-align: center;
 }
 
 .stat-value {
-  font-size: calc(45 / 1920 * 100vw);
+  font-size: 45px;
   font-weight: 700;
   text-align: center;
 }
 
 .stat-line {
-  font-size: calc(26 / 1920 * 100vw);
+  font-size: 26px;
+  font-weight: 400;
   line-height: 1.6;
   white-space: nowrap;
   text-align: center;
+  letter-spacing: 0.08em;
 }
 
 .server-type .stat-label {
-  font-size: calc(15 / 1920 * 100vw);
-  margin-bottom: calc(10 / 1080 * 100vh);
+  font-size: 18px;
+  margin-bottom: 10px;
   text-align: center;
+  letter-spacing: 0.12em;
 }
 
 .server-type .stat-line {
-  font-size: calc(15 / 1920 * 100vw);
+  font-size: 18px;
   text-align: center;
+  line-height: 1.55;
 }
 
 /* ========== 右侧服务器租用面板 ========== */
 .server-panel {
   position: absolute;
-  top: calc(0.11 * 100vh);
-  right: calc(45 / 1920 * 100vw);
-  width: calc(515 / 1920 * 100vw);
+  top: 118px;
+  right: 45px;
+  width: 515px;
 }
 
 .server-panel-title {
-  height: calc(51 / 1080 * 100vh);
-  padding-left: calc(35 / 1920 * 100vw);
+  height: 51px;
+  padding-left: 35px;
   display: flex;
   align-items: center;
   color: #f1fbff;
-  font-size: calc(16 / 1920 * 100vw);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  background: url("../images/index/画板 1 (1).png") no-repeat center;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-shadow: 0 0 15px rgba(108, 214, 255, 0.45);
+  background: url("../../images/index/画板 1 (1).png") no-repeat center;
   background-size: 100% 100%;
   position: relative;
   z-index: 1;
@@ -434,18 +574,19 @@ onMounted(() => {
   margin-top: 0;
   width: 100%;
   background: rgba(9, 16, 31, 0.6);
-  border-radius: calc(5 / 1920 * 100vw);
+  border-radius: 5px;
   display: flex;
   flex-direction: column;
 }
 
 .server-table-header {
-  min-height: calc(40 / 1080 * 100vh);
-  padding: 0 calc(16 / 1920 * 100vw) 0 calc(35 / 1920 * 100vw);
+  min-height: 40px;
+  padding: 0 16px 0 35px;
   color: rgba(234, 252, 255, 0.92);
-  font-size: calc(12 / 1920 * 100vw);
-  font-weight: 700;
-  background: url("../images/index/画板 1 (1).png") no-repeat center;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  background: url("../../images/index/画板 1 (1).png") no-repeat center;
   background-size: 100% 100%;
   border-bottom: none;
   position: relative;
@@ -453,51 +594,54 @@ onMounted(() => {
 }
 
 .server-table-header.table-row {
-  background: url("../images/index/画板 1.png") no-repeat center;
+  background: url("../../images/index/画板 1.png") no-repeat center;
   background-size: 100% 100%;
 }
 
 .server-table-list {
   flex: 1;
-  max-height: calc(680 / 1080 * 100vh);
+  max-height: 680px;
   overflow-y: auto;
-  padding: calc(6 / 1080 * 100vh) 0;
+  padding: 6px 0;
 }
 
 .server-table-list::-webkit-scrollbar {
-  width: calc(4 / 1920 * 100vw);
+  width: 4px;
 }
 
 .server-table-list::-webkit-scrollbar-track {
   background: rgba(255, 255, 255, 0.1);
-  border-radius: calc(2 / 1920 * 100vw);
+  border-radius: 2px;
 }
 
 .server-table-list::-webkit-scrollbar-thumb {
   background: rgba(121, 221, 255, 0.5);
-  border-radius: calc(2 / 1920 * 100vw);
+  border-radius: 2px;
 }
 
 .table-empty {
   text-align: center;
-  padding: calc(20 / 1080 * 100vh) 0;
+  padding: 20px 0;
   color: rgba(234, 252, 255, 0.6);
-  font-size: calc(12 / 1920 * 100vw);
+  font-size: 13px;
+  letter-spacing: 0.08em;
 }
 
 .table-row {
   display: grid;
   grid-template-columns: 2.2fr 0.5fr 1.5fr 0.8fr;
   align-items: center;
-  column-gap: calc(10 / 1920 * 100vw);
+  column-gap: 10px;
 }
 
 .table-body-row {
-  min-height: calc(38 / 1080 * 100vh);
-  margin: calc(4 / 1080 * 100vh) 0;
-  padding: 0 calc(16 / 1920 * 100vw) 0 calc(35 / 1920 * 100vw);
+  min-height: 38px;
+  margin: 4px 0;
+  padding: 0 16px 0 35px;
   color: rgba(245, 251, 255, 0.95);
-  font-size: calc(11 / 1920 * 100vw);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
@@ -525,12 +669,12 @@ onMounted(() => {
 
 /* 详情区域 - 使用 grid 表格格式，无边框 */
 .detail-inline {
-  margin: calc(6 / 1080 * 100vh) 0 calc(10 / 1080 * 100vh) 0;
-  padding: calc(12 / 1080 * 100vh) calc(16 / 1920 * 100vw);
+  margin: 6px 0 10px 0;
+  padding: 12px 16px 12px 35px;
   background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(208, 224, 241, 0.08) 100%
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(208, 224, 241, 0.08) 100%
   );
 }
 
@@ -538,38 +682,41 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: calc(12 / 1080 * 100vh);
-  padding-bottom: calc(8 / 1080 * 100vh);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
   color: #f3fcff;
-  font-size: calc(13 / 1920 * 100vw);
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
   border-bottom: 1px solid rgba(121, 221, 255, 0.2);
 }
 
 .detail-inline-name {
   color: #7df9ff;
-  font-size: calc(14 / 1920 * 100vw);
+  font-size: 15px;
 }
 
 /* 使用 grid 实现表格布局，无边框 */
 .detail-grid {
   display: grid;
   grid-template-columns: auto 1fr auto 1fr;
-  gap: calc(8 / 1080 * 100vh) calc(16 / 1920 * 100vw);
+  gap: 8px 16px;
   align-items: start;
-  padding: calc(8 / 1080 * 100vh) 0;
+  padding: 8px 0;
 }
 
 .detail-label {
   color: #7df9ff;
-  font-weight: 600;
-  font-size: calc(11 / 1920 * 100vw);
+  font-weight: 400;
+  font-size: 12px;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
 .detail-value {
   color: #e8f4ff;
-  font-size: calc(11 / 1920 * 100vw);
+  font-size: 12px;
+  letter-spacing: 0.04em;
   word-break: break-all;
 }
 

@@ -1,0 +1,14 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 1024px;
+  background: #f4f6f8;
+  font-family: Arial, sans-serif;
+}
+
+#app {
+  min-height: 100vh;
+}

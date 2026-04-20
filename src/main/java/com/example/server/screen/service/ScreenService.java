@@ -8,6 +8,7 @@ import com.example.server.device.repository.DeviceRepository;
 import com.example.server.screen.dto.ScreenStatsResponse;
 import com.example.server.screen.dto.ScreenTypeStatResponse;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,7 +33,7 @@ public class ScreenService {
 
         Map<String, ScreenTypeStatResponse> grouped = new LinkedHashMap<>();
         for (Device device : devices) {
-            String key = device.getDeviceName();
+            String key = StringUtils.hasText(device.getDeviceName()) ? device.getDeviceName() : "未命名设备";
             ScreenTypeStatResponse item = grouped.computeIfAbsent(key, ignored -> {
                 ScreenTypeStatResponse type = new ScreenTypeStatResponse();
                 type.setDeviceName(key);
@@ -61,4 +62,5 @@ public class ScreenService {
         return applyImportService.pageRecords(keyword, page, size);
     }
 }
+
 
